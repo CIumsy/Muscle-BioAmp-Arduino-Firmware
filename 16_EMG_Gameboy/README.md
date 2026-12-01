@@ -4,22 +4,56 @@ A 2-player game console you play with your muscles. Each player wears one EMG se
 
 ## What You Need
 
+These come with the [DIY Neuroscience Kit Pro](https://store.upsidedownlabs.tech/product/diy-neuroscience-kit-pro/):
+
 - Arduino UNO R4 Minima
 - Muscle BioAmp Shield and a BioAmp EXG Pill (one for each player)
 - 2 BioAmp v3 cables
 - 6 gel electrodes (3 for each player)
-- 8x8 NeoPixel (WS2812) matrix
-- 2 STEMMA cables (one for the EXG Pill, one for the matrix)
+- 2 STEMMA cables (3-pin): one with female ends for the EXG Pill, and one with male ends for the matrix
+- 2 sets of 3 jumper wires (female to male): one is spare, and is used for the matrix
 - Alcohol swabs or wet wipes
 - A USB cable
 
+You also need:
+
+- 8x8 NeoPixel (WS2812) matrix
+- A soldering iron
+
 ## Setup
 
+### Step 1: Prepare the LED matrix
+
+Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cut ends and solder one wire to each of these 3 pads on the **input side** of the matrix. The **female** ends stay free, for connecting to the STEMMA cable later.
+
+- `Vin` (or `5V`)
+- `GND`
+- `Din`
+
+> Use `Din`, not `Dout`. `Dout` is on the other side, for chaining more matrices.
+
+### Step 2: Connect everything
+
 1. Stack the Muscle BioAmp Shield on the Arduino.
-2. Connect the EXG Pill to `A2` and the NeoPixel matrix to pin `6` using the STEMMA cables. The shield's own channel is on `A0`.
-3. Clean the skin with an alcohol swab. On each player's forearm, place the **positive** and **negative** electrodes on the muscle, and the **reference** on a bony spot like the elbow. See the [skin preparation guide](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
-4. Install the **Adafruit NeoPixel** library from `Tools → Manage Libraries`.
-5. Open `16_EMG_Gameboy.ino` in the Arduino IDE, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
+2. Connect the EXG Pill to the shield's `A2` port with a STEMMA cable. The shield's own channel is on `A0`.
+3. Plug the other STEMMA cable into the shield's `D6` port. Connect its male ends to the matrix wires:
+
+| STEMMA cable wire    | LED matrix wire |
+|----------------------|-----------------|
+| Red (VCC)            | `Vin`           |
+| Black (GND)          | `GND`           |
+| Yellow (Signal, D6)  | `Din`           |
+
+> **Note:** Double-check red and black before powering on. Connecting them the wrong way round can damage the matrix.
+
+### Step 3: Upload the code
+
+1. Install the **Adafruit NeoPixel** library from `Tools → Manage Libraries`.
+2. Open `16_EMG_Gameboy.ino` in the Arduino IDE, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
+
+### Step 4: Place the electrodes
+
+Clean the skin with an alcohol swab. On each player's forearm, place the **positive** and **negative** electrodes on the muscle, and the **reference** on a bony spot like the elbow. See the [skin preparation guide](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
 
 > **Tip:** Run it from a laptop on battery, or a power bank. Chargers add noise to the signal.
 
@@ -32,10 +66,10 @@ A 2-player game console you play with your muscles. Each player wears one EMG se
 
 ## How to Play
 
-1. When it turns on, the matrix shows a controller. Press the **button** on the shield to pick a game. Each press goes to the next game.
+1. When it turns on, the matrix shows a controller. Press the **SW1** button on the shield to pick a game. Each press goes to the next game.
 2. To start, both players relax, then **clench together**.
 3. After the countdown (red, yellow, green), play.
-4. The winner's colour flashes and a trophy is shown. Then the same game is ready again. Clench together to play again, or press the button to change the game.
+4. The winner's colour flashes and a trophy is shown. Then the same game is ready again. Clench together to play again, or press **SW1** to change the game.
 
 ## Games
 
@@ -69,7 +103,7 @@ You can change these at the top of the sketch:
 
 | Problem                          | What to try |
 |----------------------------------|-------------|
-| Matrix stays dark                | Check the matrix is on pin `6` and the NeoPixel library is installed. |
+| Matrix stays dark                | Check the cable is in the `D6` port and the signal wire goes to `Din` (not `Dout`). Check the NeoPixel library is installed. |
 | Picture looks scrambled or mirrored | Change `SERPENTINE`, `FLIP_X` or `FLIP_Y`. |
 | Game does not start              | Both players must relax first, then clench together. Lower the thresholds if needed. |
 | Moves happen without clenching   | Increase the threshold. Press the electrodes down firmly. |
