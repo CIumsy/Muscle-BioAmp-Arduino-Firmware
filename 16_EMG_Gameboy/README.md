@@ -36,6 +36,13 @@ Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cu
 
 1. Stack the Muscle BioAmp Shield on the Arduino.
 2. Connect the EXG Pill to the shield's `A2` port with a STEMMA cable. The shield's own channel is on `A0`.
+
+| STEMMA cable wire    | EXG Pill pin |
+|----------------------|--------------|
+| Red (VCC)            | `VCC`        |
+| Black (GND)          | `GND`        |
+| Yellow (Signal, A2)  | `OUT`        |
+
 3. Plug the other STEMMA cable into the shield's `D6` port. Connect its male ends to the matrix wires:
 
 | STEMMA cable wire    | LED matrix wire |
@@ -52,6 +59,8 @@ Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cu
 2. Open `16_EMG_Gameboy.ino` in the Arduino IDE, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
 
 ### Step 4: Place the electrodes
+
+Plug one BioAmp cable into the Muscle BioAmp Shield (Player 1) and the other into the EXG Pill (Player 2). Snap the electrodes onto the cable ends.
 
 Clean the skin with an alcohol swab. On each player's forearm, place the **positive** and **negative** electrodes on the muscle, and the **reference** on a bony spot like the elbow. See the [skin preparation guide](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
 
@@ -97,7 +106,7 @@ You can change these at the top of the sketch:
 | `PONG_WIN_SCORE`, `QD_WIN_SCORE` | Points needed to win Pong and Quick Draw          |
 | `TERR_TIME_MS`                   | Length of a Territory match                       |
 
-**To set the threshold:** open the Serial Plotter at 115200 baud. `P1` and `P2` show each player's muscle signal, and `T1` and `T2` show the thresholds. Clench and relax, then set each threshold between the relaxed level and the clench level.
+**To set the threshold:** open the Serial Plotter at 115200 baud. `P1` and `P2` show each player's muscle signal, and `T1` and `T2` show the thresholds. Clench and relax, then set each threshold between the relaxed level and the clench level, and upload the sketch again.
 
 ## Troubleshooting
 
