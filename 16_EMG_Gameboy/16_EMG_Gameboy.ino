@@ -45,6 +45,11 @@
 // Make sure to set the same baud rate on your Serial Monitor/Plotter
 #define BAUD_RATE     115200
 
+// Plotter output: send every 5th sample (100 rows/s), and skip a row instead of
+// waiting when the USB buffer is full, so a slow Serial Plotter never stalls a game
+#define PLOT_EVERY    5
+#define PLOT_ROW_MAX  48       // Longest row in bytes
+
 // Change if not using A0 / A2 analog pins
 #define P1_PIN        A0
 #define P2_PIN        A2
@@ -254,7 +259,8 @@ int getEnvelope(EMGChannel &c, int absEmg) {
   return (c.sum / BUFFER_SIZE) * 2;
 }
 
-void sampleEMG() {
+// Returns true when a sample was taken
+bool sampleEMG() {
   // Calculate elapsed time
   unsigned long now = micros();
   unsigned long interval = now - lastMicros;
@@ -264,24 +270,33 @@ void sampleEMG() {
   sampleTimer -= interval;
 
   // Sample and get envelope
-  if (sampleTimer < 0) {
-    sampleTimer += 1000000 / SAMPLE_RATE;
+  if (sampleTimer >= 0) return false;
+  sampleTimer += 1000000 / SAMPLE_RATE;
+  // More than one period late: take this sample and restart the schedule from here,
+  // instead of running a burst of catch-up samples through the fixed-rate filter
+  if (sampleTimer < 0) sampleTimer = 1000000 / SAMPLE_RATE;
 
-    // Raw EMG Values -> Filtered EMG
-    int s1 = (int)EMGFilter(ch1, analogRead(P1_PIN));
-    int s2 = (int)EMGFilter(ch2, analogRead(P2_PIN));
+  // Raw EMG Values -> Filtered EMG
+  int s1 = (int)EMGFilter(ch1, analogRead(P1_PIN));
+  int s2 = (int)EMGFilter(ch2, analogRead(P2_PIN));
 
-    // EMG envelope
-    ch1.envelope = getEnvelope(ch1, abs(s1));
-    ch2.envelope = getEnvelope(ch2, abs(s2));
+  // EMG envelope
+  ch1.envelope = getEnvelope(ch1, abs(s1));
+  ch2.envelope = getEnvelope(ch2, abs(s2));
 
 #ifdef DEBUG
-    Serial.print("P1:");  Serial.print(ch1.envelope);
-    Serial.print(",P2:"); Serial.print(ch2.envelope);
-    Serial.print(",T1:"); Serial.print(ch1.threshold);
-    Serial.print(",T2:"); Serial.println(ch2.threshold);
-#endif
+  static uint8_t plotCount = 0;
+  if (++plotCount >= PLOT_EVERY) {
+    plotCount = 0;
+    if (Serial.availableForWrite() >= PLOT_ROW_MAX) {
+      Serial.print("P1:");  Serial.print(ch1.envelope);
+      Serial.print(",P2:"); Serial.print(ch2.envelope);
+      Serial.print(",T1:"); Serial.print(ch1.threshold);
+      Serial.print(",T2:"); Serial.println(ch2.threshold);
+    }
   }
+#endif
+  return true;
 }
 
 void resetSampleTimer() {
@@ -1125,7 +1140,7 @@ void setup() {
 }
 
 void loop() {
-  sampleEMG();
+  bool sampled = sampleEMG();
 
   unsigned long now = millis();
 
@@ -1143,7 +1158,9 @@ void loop() {
 
   updateState(now);
 
-  if (now - lastFrameMs >= FRAME_MS) {
+  // Refresh the matrix right after a sample, so the ~1.9 ms show() fits in the gap
+  // before the next sample is due
+  if (sampled && now - lastFrameMs >= FRAME_MS) {
     lastFrameMs = now;
     drawState(now);
   }
