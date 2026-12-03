@@ -5,21 +5,31 @@ Control your phone or tablet with your muscles. The Arduino reads muscle signals
 ## What You Need
 
 - Arduino UNO R4 Minima
-- 2 EMG sensors (one for each arm), for example the Muscle BioAmp Shield and a BioAmp EXG Pill
+- Muscle BioAmp Shield (left arm) and a BioAmp EXG Pill (right arm)
+- A STEMMA cable (3-pin) with female ends, for the EXG Pill
 - 2 BioAmp v3 cables
 - 6 gel electrodes (3 for each arm)
 - Alcohol swabs or wet wipes
 - A phone or tablet that supports USB OTG, and a cable or adapter to connect the Arduino to it
 
+> **Important:** Whenever the electrodes are on your skin, nothing in the setup may be connected to a charger or a wall socket. Run the laptop on battery, and unplug the phone or tablet from its charger. Chargers also add noise to the signal.
+
 ## Setup
 
-1. Connect the left forearm sensor to `A0` and the right forearm sensor to `A2`.
-2. Clean the skin with an alcohol swab. On each arm, place the **positive** and **negative** electrodes on the forearm muscle, and the **reference** on a bony spot like the elbow. See the [skin preparation guide](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
-3. Open `15_EMG_Phone_Control.ino` in the Arduino IDE, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
-4. Unplug the Arduino from your computer and connect it to your phone or tablet.
-5. Open a notes app and do a quick clench with your left or right arm. The cursor should move. The LED on the Arduino blinks every time a key is sent.
+1. Stack the Muscle BioAmp Shield on the Arduino. The shield's own channel is on `A0` and reads the **left** arm.
+2. Connect the EXG Pill to the shield's `A2` port with the STEMMA cable. It reads the **right** arm.
 
-> **Tip:** Keep the device off the charger while using it. Chargers add noise to the signal.
+| STEMMA cable wire    | EXG Pill pin |
+|----------------------|--------------|
+| Red (VCC)            | `VCC`        |
+| Black (GND)          | `GND`        |
+| Yellow (Signal, A2)  | `OUT`        |
+
+3. Plug one BioAmp cable into the shield (left arm) and the other into the EXG Pill (right arm).
+4. In the Arduino IDE, install **Arduino UNO R4 Boards** in Boards Manager and **Keyboard** (by Arduino) in Library Manager. Open `15_EMG_Phone_Control.ino`, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
+5. Clean the skin with an alcohol swab. On each arm, place the **positive** and **negative** electrodes on the forearm muscle, and the **reference** on a bony spot like the elbow, then snap them onto the cable ends. See the [skin preparation guide](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
+6. Unplug the Arduino from your computer and connect it to your phone or tablet.
+7. Open a notes app and do a quick clench with your left or right arm. The cursor should move. The LED on the Arduino blinks every time a key is sent.
 
 ## Gestures
 
