@@ -185,6 +185,7 @@ int8_t terrOwner[MATRIX_H][MATRIX_W];   // Captured land
 int8_t terrTrail[MATRIX_H][MATRIX_W];   // Trail drawn outside own land
 int terrX[2], terrY[2], terrDir[2];     // Head position and direction
 bool terrTurn[2];                       // Pending left turn (one per step)
+bool terrAlive[2];                      // False while waiting to respawn
 unsigned long terrStartMs, terrLastStepMs, terrFlash[2];
 
 // Directions in anti-clockwise order: up, left, down, right. Left turn = +1.
@@ -721,20 +722,30 @@ void terrSpawn(int i, unsigned long now) {
   terrDir[i] = TERR_HEAD_DIR[i];
   terrTurn[i] = false;
   terrFlash[i] = now + TERR_FLASH_MS;
+  terrAlive[i] = true;
 }
 
-// Death: lose all land and trail, respawn at the starting base
-void terrKill(int i, unsigned long now) {
+// Death: lose all land and trail. The respawn happens at the end of the step.
+void terrKill(int i) {
   int p = i + 1;
   for (int y = 0; y < MATRIX_H; y++)
     for (int x = 0; x < MATRIX_W; x++) {
       if (terrOwner[y][x] == p) terrOwner[y][x] = 0;
       if (terrTrail[y][x] == p) terrTrail[y][x] = 0;
     }
-  terrSpawn(i, now);
+  terrAlive[i] = false;
 #ifndef DEBUG
   Serial.println(i == 0 ? "TERRITORY: P1 died" : "TERRITORY: P2 died");
 #endif
+}
+
+// Respawn at the starting base, but wait while the other head is inside it
+void terrTryRespawn(int i, unsigned long now) {
+  int oi = 1 - i;
+  if (terrAlive[oi] &&
+      terrX[oi] >= TERR_BASE_X[i] && terrX[oi] <= TERR_BASE_X[i] + 1 &&
+      terrY[oi] >= TERR_BASE_Y[i] && terrY[oi] <= TERR_BASE_Y[i] + 1) return;
+  terrSpawn(i, now);
 }
 
 void terrStart(unsigned long now) {
@@ -754,8 +765,9 @@ void terrStart(unsigned long now) {
 
 // Player i is back on own land: trail becomes land, and every area it encloses is captured.
 // "Outside" = the region holding the other player's head (or the largest region if that
-// head is standing on our land). Everything else that is not ours gets captured.
-void terrCapture(int i, unsigned long now) {
+// head is standing on our land or waiting to respawn). Everything else that is not ours
+// gets captured.
+void terrCapture(int i) {
   int p = i + 1, o = 2 - i;            // o = opponent id
   int oi = o - 1;
 
@@ -793,8 +805,8 @@ void terrCapture(int i, unsigned long now) {
   }
   if (nComp == 0) return;
 
-  int outside = comp[terrY[oi]][terrX[oi]];
-  if (outside < 0) {                   // Opponent head is on our land: biggest region is outside
+  int outside = terrAlive[oi] ? comp[terrY[oi]][terrX[oi]] : -1;
+  if (outside < 0) {                   // No opponent head in a region: biggest region is outside
     outside = 0;
     for (int k = 1; k < nComp; k++) if (compSize[k] > compSize[outside]) outside = k;
   }
@@ -807,7 +819,7 @@ void terrCapture(int i, unsigned long now) {
       }
 
   // Opponent left with no land at all counts as a death
-  if (terrCount(terrOwner, o) == 0) terrKill(oi, now);
+  if (terrAlive[oi] && terrCount(terrOwner, o) == 0) terrKill(oi);
 }
 
 // At a wall the head slides along it: try the current direction, then left, then right.
@@ -824,9 +836,14 @@ int terrPickDir(int i, int prevDir) {
   return reverse;
 }
 
+// One movement tick, resolved in a fixed order so no part sees a half-updated board:
+// 1. pick both moves, 2. find deaths on the board before anyone moves, 3. clear the dead,
+// 4. move the survivors, 5. captures (P1 first), 6. respawn the dead.
 void terrStep(unsigned long now) {
+  // 1. Pick both moves
   int nx[2], ny[2];
   for (int i = 0; i < 2; i++) {
+    if (!terrAlive[i]) continue;
     int prev = terrDir[i];
     if (terrTurn[i]) {                 // Flex = turn left (anti-clockwise)
       terrDir[i] = (terrDir[i] + 1) % 4;
@@ -838,34 +855,45 @@ void terrStep(unsigned long now) {
     ny[i] = terrY[i] + DIR_DY[d];
   }
 
+  // 2. Find deaths
   bool dead[2] = { false, false };
 
   // Head-on crash (same cell or swapping cells): both die
-  bool sameCell = (nx[0] == nx[1] && ny[0] == ny[1]);
-  bool swapped  = (nx[0] == terrX[1] && ny[0] == terrY[1] && nx[1] == terrX[0] && ny[1] == terrY[0]);
-  if (sameCell || swapped) dead[0] = dead[1] = true;
+  if (terrAlive[0] && terrAlive[1]) {
+    bool sameCell = (nx[0] == nx[1] && ny[0] == ny[1]);
+    bool swapped  = (nx[0] == terrX[1] && ny[0] == terrY[1] && nx[1] == terrX[0] && ny[1] == terrY[0]);
+    if (sameCell || swapped) dead[0] = dead[1] = true;
+  }
 
   // Trails: hit own trail = you die, hit opponent trail = they die
   for (int i = 0; i < 2; i++) {
+    if (!terrAlive[i]) continue;
     int t = terrTrail[ny[i]][nx[i]];
     if (t == i + 1) dead[i] = true;
     else if (t != 0) dead[t - 1] = true;
   }
 
-  for (int i = 0; i < 2; i++) if (dead[i]) terrKill(i, now);
+  // 3. Clear the dead (no respawn yet)
+  for (int i = 0; i < 2; i++) if (dead[i]) terrKill(i);
 
-  // Move the survivors
+  // 4. Move the survivors
+  bool home[2] = { false, false };     // Back on own land with a trail to close
   for (int i = 0; i < 2; i++) {
-    if (dead[i]) continue;
+    if (!terrAlive[i]) continue;
     int p = i + 1;
     terrX[i] = nx[i];
     terrY[i] = ny[i];
-    if (terrOwner[ny[i]][nx[i]] == p) {
-      if (terrCount(terrTrail, p) > 0) terrCapture(i, now);
-    } else {
-      terrTrail[ny[i]][nx[i]] = p;
-    }
+    if (terrOwner[ny[i]][nx[i]] == p) home[i] = terrCount(terrTrail, p) > 0;
+    else terrTrail[ny[i]][nx[i]] = p;
   }
+
+  // 5. Captures, after both heads have moved. P1's capture can kill P2, so check again.
+  for (int i = 0; i < 2; i++)
+    if (home[i] && terrAlive[i]) terrCapture(i);
+
+  // 6. Respawn the dead, once both heads are in their final cells
+  for (int i = 0; i < 2; i++)
+    if (!terrAlive[i]) terrTryRespawn(i, now);
 }
 
 // Returns 0 while playing, 1 or 2 when that player wins
@@ -907,6 +935,7 @@ void terrDrawBoard() {
 void terrDraw(unsigned long now) {
   terrDrawBoard();
   for (int i = 0; i < 2; i++) {
+    if (!terrAlive[i]) continue;       // Waiting to respawn
     uint32_t c = (i == 0) ? COLOR_P1_HEAD : COLOR_P2_HEAD;
     if ((long)(terrFlash[i] - now) > 0 && ((terrFlash[i] - now) / 100) % 2 == 0) c = COLOR_BALL;
     setPixel(terrX[i], terrY[i], c);
