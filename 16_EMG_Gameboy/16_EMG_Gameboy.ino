@@ -65,7 +65,7 @@
 #define BUTTON_PIN        4
 // 0 = shield-style button (pin pulled LOW by on-board resistor, goes HIGH when pressed), uses INPUT
 // 1 = button wired from pin to GND with no external resistor, uses INPUT_PULLUP
-// Either way, the idle level is measured at boot, so the press direction is detected automatically.
+// BUTTON_ACTIVE_LOW selects the press direction; the idle level is not inferred at boot.
 #define BUTTON_ACTIVE_LOW 0
 #define DEBOUNCE_MS       100
 #define BUTTON_IGNORE_MS  500  // Ignore the button for this long after boot
@@ -159,7 +159,7 @@ unsigned long bothSince = 0;
 int winner = 0;
 
 int btnStable, btnLastRaw;
-int btnIdleLevel;              // Level read at boot = released
+int btnIdleLevel;              // Released level, set by BUTTON_ACTIVE_LOW
 unsigned long btnChangeMs = 0;
 
 // Pong state
@@ -306,17 +306,13 @@ bool detectPull(EMGChannel &c) {
 // Button (100 ms debounce, returns true once per press)
 // =====================================================
 
-// Measure the idle (released) level at boot, majority of 50 reads
+// Arm SW1 after its first debounced release.
 void initButton() {
   pinMode(BUTTON_PIN, BUTTON_ACTIVE_LOW ? INPUT_PULLUP : INPUT);
-  delay(5);
-  int highs = 0;
-  for (int i = 0; i < 50; i++) {
-    highs += digitalRead(BUTTON_PIN);
-    delay(1);
-  }
-  btnIdleLevel = (highs > 25) ? HIGH : LOW;
-  btnStable = btnLastRaw = btnIdleLevel;
+  btnIdleLevel = BUTTON_ACTIVE_LOW ? HIGH : LOW;
+  btnStable = BUTTON_ACTIVE_LOW ? LOW : HIGH;
+  btnLastRaw = digitalRead(BUTTON_PIN);
+  btnChangeMs = millis();
 }
 
 bool buttonPressed(unsigned long now) {
