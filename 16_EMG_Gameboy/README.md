@@ -17,8 +17,11 @@ These come with the [DIY Neuroscience Kit Pro](https://store.upsidedownlabs.tech
 
 You also need:
 
-- 8x8 NeoPixel (WS2812) matrix
+- 8x8 WS2812B matrix (tested with a WS2812B-64 board)
 - A soldering iron
+- A USB-C power bank, or a laptop running on battery
+
+> **Important:** Whenever the electrodes are on, power the setup only from a USB-C power bank or a laptop running on battery. Never use a wall charger. Chargers also add noise to the signal.
 
 ## Setup
 
@@ -26,11 +29,11 @@ You also need:
 
 Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cut ends and solder one wire to each of these 3 pads on the **input side** of the matrix. The **female** ends stay free, for connecting to the STEMMA cable later.
 
-- `Vin` (or `5V`)
-- `GND`
-- `Din`
+- `V+` (may be labelled `Vin` or `5V`)
+- `V-` (may be labelled `GND`)
+- `IN` (may be labelled `Din`)
 
-> Use `Din`, not `Dout`. `Dout` is on the other side, for chaining more matrices.
+> Use `IN`, not `OUT`. `OUT` is on the other side, for chaining more matrices.
 
 ### Step 2: Connect everything
 
@@ -47,11 +50,13 @@ Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cu
 
 | STEMMA cable wire    | LED matrix wire |
 |----------------------|-----------------|
-| Red (VCC)            | `Vin`           |
-| Black (GND)          | `GND`           |
-| Yellow (Signal, D6)  | `Din`           |
+| Red (VCC)            | `V+`            |
+| Black (GND)          | `V-`            |
+| Yellow (Signal, D6)  | `IN`            |
 
 > **Note:** Double-check red and black before powering on. Connecting them the wrong way round can damage the matrix.
+
+The matrix takes its power from the shield's `D6` port, which gets 5V from the Arduino's USB-C port. This was tested with a WS2812B-64 matrix at the default `BRIGHTNESS` of 20, powered from a laptop USB port and from a USB-C power bank.
 
 ### Step 3: Upload the code
 
@@ -63,8 +68,6 @@ Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cu
 Plug one BioAmp cable into the Muscle BioAmp Shield (Player 1) and the other into the EXG Pill (Player 2). Snap the electrodes onto the cable ends.
 
 Clean the skin with an alcohol swab. On each player's forearm, place the **positive** and **negative** electrodes on the muscle, and the **reference** on a bony spot like the elbow. See the [skin preparation guide](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
-
-> **Tip:** Run it from a laptop on battery, or a power bank. Chargers add noise to the signal.
 
 ## Players
 
@@ -101,7 +104,7 @@ You can change these at the top of the sketch:
 | Setting                          | What it does                                      |
 |----------------------------------|---------------------------------------------------|
 | `P1_THRESHOLD`, `P2_THRESHOLD`   | How strong a clench must be for each player       |
-| `BRIGHTNESS`                     | Matrix brightness (keep it low)                   |
+| `BRIGHTNESS`                     | Matrix brightness (tested at 20)                  |
 | `SERPENTINE`, `FLIP_X`, `FLIP_Y` | Fix the picture if it looks scrambled or mirrored |
 | `PONG_WIN_SCORE`, `QD_WIN_SCORE` | Points needed to win Pong and Quick Draw          |
 | `TERR_TIME_MS`                   | Length of a Territory match                       |
@@ -112,7 +115,7 @@ You can change these at the top of the sketch:
 
 | Problem                          | What to try |
 |----------------------------------|-------------|
-| Matrix stays dark                | Check the cable is in the `D6` port and the signal wire goes to `Din` (not `Dout`). Check the NeoPixel library is installed. |
+| Matrix stays dark                | Check the cable is in the `D6` port and the signal wire goes to `IN` (not `OUT`). Check the NeoPixel library is installed. |
 | Picture looks scrambled or mirrored | Change `SERPENTINE`, `FLIP_X` or `FLIP_Y`. |
 | Game does not start              | Both players must relax first, then clench together. Lower the thresholds if needed. |
 | Moves happen without clenching   | Increase the threshold. Press the electrodes down firmly. |
