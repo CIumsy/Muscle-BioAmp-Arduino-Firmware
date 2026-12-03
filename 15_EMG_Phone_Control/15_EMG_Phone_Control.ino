@@ -60,7 +60,7 @@
 #define LONG_MS 500        // clench longer than this = long clench
 #define BOTH_MS 150        // both clenches starting within this = both together
 #define MIN_MS 50          // ignore clenches shorter than this
-#define REFRACTORY_MS 200  // wait after each key
+#define REFRACTORY_MS 200  // cooldown after each key is sent
 #define KEY_MS 40          // how long a key stays pressed
 
 // Keys
@@ -135,8 +135,10 @@ struct Channel {
   uint8_t shortKey;
   uint8_t longKey;
   bool active = false;
-  bool used = false;  // true once this clench has sent a key
+  bool used = false;          // true once this clench has given its key (or ended)
   unsigned long start = 0;
+  uint8_t pendingKey = 0;     // Key of a finished clench, waiting to be sent
+  unsigned long pendingStart = 0, pendingEnd = 0;
 };
 
 EMGFilter filter1, filter2;
@@ -157,22 +159,98 @@ void sendKey(uint8_t key) {
   lastKeyTime = millis();
 }
 
+unsigned long timeGap(unsigned long a, unsigned long b) {
+  return a > b ? a - b : b - a;
+}
+
+// Track when each clench starts and ends. Runs on every sample, also during the cooldown.
+// A finished clench does not send its key here; it waits in pendingKey for chooseAction().
 void updateChannel(Channel &ch, int envelope, unsigned long now) {
-  if (!ch.active && envelope > ch.threshold && now - lastKeyTime > REFRACTORY_MS) {
+  if (!ch.active && envelope > ch.threshold) {
     ch.active = true;
     ch.used = false;
     ch.start = now;
   } else if (ch.active && envelope <= ch.threshold) {
     ch.active = false;
-    // Short clench sends its key on release
-    if (!ch.used && now - ch.start >= MIN_MS) sendKey(ch.shortKey);
+    unsigned long held = now - ch.start;
+    // A second clench on the same arm while one is still waiting is dropped
+    if (!ch.used && ch.pendingKey == 0 && held >= MIN_MS) {
+      ch.pendingKey = (held >= LONG_MS) ? ch.longKey : ch.shortKey;
+      ch.pendingStart = ch.start;
+      ch.pendingEnd = now;
+    }
+    ch.used = true;
   }
 }
 
-void checkLong(Channel &ch, unsigned long now) {
-  if (ch.active && !ch.used && now - ch.start >= LONG_MS) {
-    sendKey(ch.longKey);
-    ch.used = true;
+// Can this arm be half of a both-arms clench? Gives the start and end of that clench
+// (end = now while it is still held).
+bool chordReady(Channel &ch, unsigned long now, unsigned long &start, unsigned long &end) {
+  if (ch.pendingKey) {
+    start = ch.pendingStart;
+    end = ch.pendingEnd;
+    return true;
+  }
+  if (ch.active && !ch.used && now - ch.start >= MIN_MS) {
+    start = ch.start;
+    end = now;
+    return true;
+  }
+  return false;
+}
+
+// Both arms together = clenches start within BOTH_MS and overlap in time
+bool isChord(unsigned long s1, unsigned long e1, unsigned long s2, unsigned long e2) {
+  return timeGap(s1, s2) <= BOTH_MS && s1 < e2 && s2 < e1;
+}
+
+void useForChord(Channel &ch) {
+  if (ch.pendingKey) ch.pendingKey = 0;
+  else ch.used = true;
+}
+
+// Could the other arm, still held but not yet MIN_MS long, turn this finished clench
+// into a both-arms clench?
+bool chordPossible(Channel &other, Channel &ch) {
+  return other.active && !other.used &&
+         isChord(ch.pendingStart, ch.pendingEnd, other.start, ch.pendingEnd);
+}
+
+// Look at both arms, then send at most one key.
+// Priority: both arms, then a long clench, then a short clench (earliest first).
+// Nothing is sent while a key is held or during the cooldown, so a key is never cut short.
+// Gestures that finish in that time wait and are sent afterwards.
+void chooseAction(unsigned long now) {
+  if (keyDown || now - lastKeyTime < REFRACTORY_MS) return;
+
+  unsigned long s1, e1, s2, e2;
+  if (chordReady(ch1, now, s1, e1) && chordReady(ch2, now, s2, e2) && isChord(s1, e1, s2, e2)) {
+    useForChord(ch1);
+    useForChord(ch2);
+    sendKey(BOTH_KEY);
+    return;
+  }
+
+  Channel *chs[2] = { &ch1, &ch2 };
+  for (int i = 0; i < 2; i++) {
+    Channel &c = *chs[i];
+    if (c.active && !c.used && now - c.start >= LONG_MS) {
+      c.used = true;
+      sendKey(c.longKey);
+      return;
+    }
+  }
+
+  int first = (ch2.pendingKey && (!ch1.pendingKey || ch2.pendingStart < ch1.pendingStart)) ? 1 : 0;
+  for (int k = 0; k < 2; k++) {
+    int i = (first + k) % 2;
+    Channel &c = *chs[i];
+    if (c.pendingKey && !chordPossible(*chs[1 - i], c)) {
+      uint8_t key = c.pendingKey;
+      c.pendingKey = 0;
+      sendKey(key);
+      return;
+    }
   }
 }
 
@@ -220,22 +298,7 @@ void loop() {
     unsigned long now = millis();
     updateChannel(ch1, envelope1, now);
     updateChannel(ch2, envelope2, now);
-
-    // Both together
-    if (ch1.active && ch2.active && !ch1.used && !ch2.used) {
-      unsigned long age1 = now - ch1.start;
-      unsigned long age2 = now - ch2.start;
-      unsigned long gap = age1 > age2 ? age1 - age2 : age2 - age1;
-      if (age1 >= MIN_MS && age2 >= MIN_MS && gap <= BOTH_MS) {
-        sendKey(BOTH_KEY);
-        ch1.used = true;
-        ch2.used = true;
-      }
-    }
-
-    // Long clench
-    checkLong(ch1, now);
-    checkLong(ch2, now);
+    chooseAction(now);
   }
 
   // Release key after KEY_MS
