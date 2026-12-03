@@ -223,8 +223,10 @@ void loop() {
 
     // Both together
     if (ch1.active && ch2.active && !ch1.used && !ch2.used) {
-      long gap = (long)ch1.start - (long)ch2.start;
-      if (abs(gap) <= BOTH_MS) {
+      unsigned long age1 = now - ch1.start;
+      unsigned long age2 = now - ch2.start;
+      unsigned long gap = age1 > age2 ? age1 - age2 : age2 - age1;
+      if (age1 >= MIN_MS && age2 >= MIN_MS && gap <= BOTH_MS) {
         sendKey(BOTH_KEY);
         ch1.used = true;
         ch2.used = true;
