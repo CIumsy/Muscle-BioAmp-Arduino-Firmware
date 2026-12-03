@@ -48,7 +48,7 @@ Your device has a built-in accessibility feature that lets each gesture do an ac
 - **iOS / iPadOS:** `Settings → Accessibility → Switch Control → Switches → Add New Switch → External`
 - **Android:** `Settings → Accessibility → Switch Access → Settings → Assign switches`
 
-Do a gesture, then choose its action. Repeat for each gesture. For example:
+Do a gesture, then choose its action. Repeat for each gesture. Some Android devices let you assign only 2 switches. For example:
 
 | Gesture                 | Action   |
 |-------------------------|----------|
@@ -64,11 +64,18 @@ Turn the feature on to start using it.
 
 ## Playing Games
 
-**iOS / iPadOS:** Go to `Settings → Accessibility → Switch Control → Recipes → Create New Recipe`. Assign each switch to a game controller button, then select the recipe in **Launch Recipe**. Open a game that supports controllers and turn Switch Control on.
+This sketch works as a USB keyboard, not a game controller. It sends the arrow keys and Space from the gesture table, so start with a game that accepts those keys.
 
-**Android:** Not tested yet. You can try apps that turn key presses into taps and swipes.
+**iOS / iPadOS:** A Switch Control recipe can map each switch to an action inside an app. Go to `Settings → Accessibility → Switch Control → Recipes → Create New Recipe`, assign each switch, then select the recipe in **Launch Recipe**. See [Apple's Switch Control guide](https://support.apple.com/guide/iphone/iph400b2f114/ios). Game and recipe compatibility varies.
 
-Feel free to explore other actions and recipes to find what works best for you.
+**Android:** The keys work as normal keyboard input. Game controls have not been tested. If your device does not have Switch Access, see [Google's installation instructions](https://support.google.com/accessibility/android/answer/13174855).
+
+## Tested Devices
+
+Tested with a USB-C to USB-C data cable on:
+
+- iPad Air (M2), iPadOS 26
+- Moto Edge 70 Max, Android
 
 ## Settings
 
