@@ -610,12 +610,16 @@ int qdUpdate(unsigned long now) {
         qdEndRound(roundWinner, true, now);
       } else if ((long)(now - qdGoAt) >= 0) {
         qdPhase = QD_GO;
-        qdPhaseStart = now;
+        drawState(now);
+        lastFrameMs = now;
+        qdPhaseStart = millis();
       }
       break;
 
     case QD_GO:       // Green: first to flex wins the round
-      if (a1 || a2) {
+      if (now - qdPhaseStart >= QD_GO_TIMEOUT_MS) {
+        qdEndRound(0, false, now);
+      } else if (a1 || a2) {
         int roundWinner = (a1 && a2) ? 0 : (a1 ? 1 : 2);
 #ifndef DEBUG
         Serial.print("QUICK DRAW: ");
@@ -624,8 +628,6 @@ int qdUpdate(unsigned long now) {
         Serial.println(now - qdPhaseStart);
 #endif
         qdEndRound(roundWinner, false, now);
-      } else if (now - qdPhaseStart >= QD_GO_TIMEOUT_MS) {
-        qdEndRound(0, false, now);
       }
       break;
 
