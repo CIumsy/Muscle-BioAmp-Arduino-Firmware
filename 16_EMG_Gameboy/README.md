@@ -10,32 +10,26 @@ These come with the [DIY Neuroscience Kit Pro](https://store.upsidedownlabs.tech
 - Muscle BioAmp Shield and a BioAmp EXG Pill (one for each player)
 - 2 BioAmp v3 cables
 - 6 gel electrodes (3 for each player)
-- 2 STEMMA cables (3-pin): one with female ends for the EXG Pill, and one with male ends for the matrix
-- 2 sets of 3 jumper wires (female to male): one is spare, and is used for the matrix
+- A 3-pin STEMMA cable with female ends for the EXG Pill
 - Alcohol swabs or wet wipes
 - A USB cable
 
 You also need:
 
 - 8x8 WS2812B matrix (tested with a WS2812B-64 board)
-- A soldering iron
 - A USB-C power bank, or a laptop running on battery
 
 > **Important:** Whenever the electrodes are on, power the setup only from a USB-C power bank or a laptop running on battery. Never use a wall charger. Chargers also add noise to the signal.
 
+## Matrix power
+
+**Keep the matrix disconnected until the full supply path has documented current limits and bench clearance. Keep electrode leads disconnected from both players' hardware during matrix power tests.**
+
+The reported bench run used an Arduino UNO R4 Minima, Muscle BioAmp Shield and BioAmp EXG Pill, with a single WS2812B-64 matrix powered through the shield's `D6` STEMMA connector. The matrix ran at `BRIGHTNESS` 20 on laptop USB and on a USB-C power bank. Qualification still requires the exact supply models, a worst-case display pattern, peak shared board and matrix current, and ratings for the full supply path.
+
 ## Setup
 
-### Step 1: Prepare the LED matrix
-
-Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cut ends and solder one wire to each of these 3 pads on the **input side** of the matrix. The **female** ends stay free, for connecting to the STEMMA cable later.
-
-- `V+` (may be labelled `Vin` or `5V`)
-- `V-` (may be labelled `GND`)
-- `IN` (may be labelled `Din`)
-
-> Use `IN`, not `OUT`. `OUT` is on the other side, for chaining more matrices.
-
-### Step 2: Connect everything
+### Step 1: Connect the EMG hardware
 
 1. Stack the Muscle BioAmp Shield on the Arduino.
 2. Connect the EXG Pill to the shield's `A2` port with a STEMMA cable. The shield's own channel is on `A0`.
@@ -46,24 +40,16 @@ Take the spare set of 3 jumper wires and cut off the **male** ends. Strip the cu
 | Black (GND)          | `GND`        |
 | Yellow (Signal, A2)  | `OUT`        |
 
-3. Plug the other STEMMA cable into the shield's `D6` port. Connect its male ends to the matrix wires:
+### Step 2: Upload the code
 
-| STEMMA cable wire    | LED matrix wire |
-|----------------------|-----------------|
-| Red (VCC)            | `V+`            |
-| Black (GND)          | `V-`            |
-| Yellow (Signal, D6)  | `IN`            |
-
-> **Note:** Double-check red and black before powering on. Connecting them the wrong way round can damage the matrix.
-
-The matrix takes its power from the shield's `D6` port, which gets 5V from the Arduino's USB-C port. This was tested with a WS2812B-64 matrix at the default `BRIGHTNESS` of 20, powered from a laptop USB port and from a USB-C power bank.
-
-### Step 3: Upload the code
+Keep the matrix and electrode leads disconnected during upload.
 
 1. Install the **Adafruit NeoPixel** library from `Tools → Manage Libraries`.
 2. Open `16_EMG_Gameboy.ino` in the Arduino IDE, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
 
-### Step 4: Place the electrodes
+### Step 3: Place the electrodes
+
+Proceed after matrix power qualification for your hardware.
 
 Plug one BioAmp cable into the Muscle BioAmp Shield (Player 1) and the other into the EXG Pill (Player 2). Snap the electrodes onto the cable ends.
 
@@ -95,7 +81,7 @@ Clench and relax quickly to pull the white marker towards your side. The first t
 Wait while the square is red. When the screen turns green, clench as fast as you can. Clench too early and the other player gets the point. First to 3 points wins.
 
 **4. Territory**
-Your dot moves by itself. Clench to turn left. Leave your land to draw a line, then come back to capture the area inside. If you hit your own line, or the other player hits your line, you lose your land. The first to own 40 squares, or whoever owns more after 60 seconds, wins.
+Your dot moves by itself. Clench to turn left. Leave your land to draw a line, then come back to capture the area inside. If you hit your own line, or the other player hits your line, you lose your land. The first to own 40 squares, or whoever owns more after 60 seconds, wins. If both players return home with a trail on the same tick, P1's capture is processed first. A player who loses all their land enters respawn.
 
 ## Settings
 
@@ -104,18 +90,17 @@ You can change these at the top of the sketch:
 | Setting                          | What it does                                      |
 |----------------------------------|---------------------------------------------------|
 | `P1_THRESHOLD`, `P2_THRESHOLD`   | How strong a clench must be for each player       |
-| `BRIGHTNESS`                     | Matrix brightness (tested at 20)                  |
+| `BRIGHTNESS`                     | Matrix brightness (20 in the bench test)          |
 | `SERPENTINE`, `FLIP_X`, `FLIP_Y` | Fix the picture if it looks scrambled or mirrored |
 | `PONG_WIN_SCORE`, `QD_WIN_SCORE` | Points needed to win Pong and Quick Draw          |
 | `TERR_TIME_MS`                   | Length of a Territory match                       |
 
-**To set the threshold:** open the Serial Plotter at 115200 baud. `P1` and `P2` show each player's muscle signal, and `T1` and `T2` show the thresholds. Clench and relax, then set each threshold between the relaxed level and the clench level, and upload the sketch again.
+**To set the threshold:** keep the matrix disconnected and open the Serial Plotter at 115200 baud on a laptop running on battery with its charger unplugged. `P1` and `P2` show each player's muscle signal, and `T1` and `T2` show the thresholds. Clench and relax, then set each threshold between the relaxed level and the clench level. Disconnect both electrode leads from the hardware before uploading the sketch again.
 
 ## Troubleshooting
 
 | Problem                          | What to try |
 |----------------------------------|-------------|
-| Matrix stays dark                | Check the cable is in the `D6` port and the signal wire goes to `IN` (not `OUT`). Check the NeoPixel library is installed. |
 | Picture looks scrambled or mirrored | Change `SERPENTINE`, `FLIP_X` or `FLIP_Y`. |
 | Game does not start              | Both players must relax first, then clench together. Lower the thresholds if needed. |
 | Moves happen without clenching   | Increase the threshold. Press the electrodes down firmly. |

@@ -80,7 +80,7 @@
 constexpr int MATRIX_W = 8;  // Required by the sprites and game rules.
 constexpr int MATRIX_H = 8;
 constexpr int NUM_PIXELS = MATRIX_W * MATRIX_H;
-#define BRIGHTNESS  20         // Keep low if powering matrix from the board 5V
+#define BRIGHTNESS  20         // Reported bench setting; shield matrix power is unqualified (see README)
 #define SERPENTINE  0          // 1 if odd rows run right-to-left (zigzag wiring)
 #define FLIP_X      0          // 1 if left/right appears mirrored
 #define FLIP_Y      0          // 1 if top/bottom appears mirrored

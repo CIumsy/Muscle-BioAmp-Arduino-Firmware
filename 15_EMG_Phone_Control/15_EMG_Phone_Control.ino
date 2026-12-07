@@ -136,9 +136,9 @@ struct Channel {
   uint8_t longKey;
   bool active = false;
   bool used = false;          // true once this clench has given its key (or ended)
-  unsigned long start = 0;
+  uint32_t start = 0;
   uint8_t pendingKey = 0;     // Key of a finished clench, waiting to be sent
-  unsigned long pendingStart = 0, pendingEnd = 0;
+  uint32_t pendingStart = 0, pendingEnd = 0;
 };
 
 EMGFilter filter1, filter2;
@@ -146,8 +146,8 @@ Envelope env1, env2;
 Channel ch1 = { THRESHOLD1, CH1_SHORT_KEY, CH1_LONG_KEY };
 Channel ch2 = { THRESHOLD2, CH2_SHORT_KEY, CH2_LONG_KEY };
 
-unsigned long lastKeyTime = 0;
-unsigned long keyUpTime = 0;
+uint32_t lastKeyTime = 0;
+bool coolingDown = true;  // Keep the initial cooldown after boot.
 bool keyDown = false;
 
 void sendKey(uint8_t key) {
@@ -155,24 +155,20 @@ void sendKey(uint8_t key) {
   Keyboard.press(key);
   digitalWrite(LED_BUILTIN, HIGH);
   keyDown = true;
-  keyUpTime = millis() + KEY_MS;
   lastKeyTime = millis();
-}
-
-unsigned long timeGap(unsigned long a, unsigned long b) {
-  return a > b ? a - b : b - a;
+  coolingDown = true;
 }
 
 // Track when each clench starts and ends. Runs on every sample, also during the cooldown.
 // A finished clench does not send its key here; it waits in pendingKey for chooseAction().
-void updateChannel(Channel &ch, int envelope, unsigned long now) {
+void updateChannel(Channel &ch, int envelope, uint32_t now) {
   if (!ch.active && envelope > ch.threshold) {
     ch.active = true;
     ch.used = false;
     ch.start = now;
   } else if (ch.active && envelope <= ch.threshold) {
     ch.active = false;
-    unsigned long held = now - ch.start;
+    uint32_t held = now - ch.start;
     // A second clench on the same arm while one is still waiting is dropped
     if (!ch.used && ch.pendingKey == 0 && held >= MIN_MS) {
       ch.pendingKey = (held >= LONG_MS) ? ch.longKey : ch.shortKey;
@@ -185,7 +181,7 @@ void updateChannel(Channel &ch, int envelope, unsigned long now) {
 
 // Can this arm be half of a both-arms clench? Gives the start and end of that clench
 // (end = now while it is still held).
-bool chordReady(Channel &ch, unsigned long now, unsigned long &start, unsigned long &end) {
+bool chordReady(Channel &ch, uint32_t now, uint32_t &start, uint32_t &end) {
   if (ch.pendingKey) {
     start = ch.pendingStart;
     end = ch.pendingEnd;
@@ -200,8 +196,12 @@ bool chordReady(Channel &ch, unsigned long now, unsigned long &start, unsigned l
 }
 
 // Both arms together = clenches start within BOTH_MS and overlap in time
-bool isChord(unsigned long s1, unsigned long e1, unsigned long s2, unsigned long e2) {
-  return timeGap(s1, s2) <= BOTH_MS && s1 < e2 && s2 < e1;
+bool isChord(uint32_t s1, uint32_t e1, uint32_t s2, uint32_t e2, uint32_t now) {
+  // Older timestamps have larger ages, even when the clock has wrapped.
+  uint32_t startAge1 = now - s1;
+  uint32_t startAge2 = now - s2;
+  uint32_t onsetGap = startAge1 > startAge2 ? startAge1 - startAge2 : startAge2 - startAge1;
+  return onsetGap <= BOTH_MS && startAge1 > now - e2 && startAge2 > now - e1;
 }
 
 void useForChord(Channel &ch) {
@@ -211,20 +211,23 @@ void useForChord(Channel &ch) {
 
 // Could the other arm, still held but not yet MIN_MS long, turn this finished clench
 // into a both-arms clench?
-bool chordPossible(Channel &other, Channel &ch) {
+bool chordPossible(Channel &other, Channel &ch, uint32_t now) {
   return other.active && !other.used &&
-         isChord(ch.pendingStart, ch.pendingEnd, other.start, ch.pendingEnd);
+         isChord(ch.pendingStart, ch.pendingEnd, other.start, now, now);
 }
 
 // Look at both arms, then send at most one key.
 // Priority: both arms, then a long clench, then a short clench (earliest first).
 // Nothing is sent while a key is held or during the cooldown, so a key is never cut short.
 // Gestures that finish in that time wait and are sent afterwards.
-void chooseAction(unsigned long now) {
-  if (keyDown || now - lastKeyTime < REFRACTORY_MS) return;
+void chooseAction(uint32_t now) {
+  // Retire the cooldown once so a very old press cannot restart it at rollover.
+  if (coolingDown && now - lastKeyTime >= REFRACTORY_MS) coolingDown = false;
+  if (keyDown || coolingDown) return;
 
-  unsigned long s1, e1, s2, e2;
-  if (chordReady(ch1, now, s1, e1) && chordReady(ch2, now, s2, e2) && isChord(s1, e1, s2, e2)) {
+  uint32_t s1, e1, s2, e2;
+  if (chordReady(ch1, now, s1, e1) && chordReady(ch2, now, s2, e2) &&
+      isChord(s1, e1, s2, e2, now)) {
     useForChord(ch1);
     useForChord(ch2);
     sendKey(BOTH_KEY);
@@ -241,11 +244,11 @@ void chooseAction(unsigned long now) {
     }
   }
 
-  int first = (ch2.pendingKey && (!ch1.pendingKey || ch2.pendingStart < ch1.pendingStart)) ? 1 : 0;
+  int first = (ch2.pendingKey && (!ch1.pendingKey || now - ch2.pendingStart > now - ch1.pendingStart)) ? 1 : 0;
   for (int k = 0; k < 2; k++) {
     int i = (first + k) % 2;
     Channel &c = *chs[i];
-    if (c.pendingKey && !chordPossible(*chs[1 - i], c)) {
+    if (c.pendingKey && !chordPossible(*chs[1 - i], c, now)) {
       uint8_t key = c.pendingKey;
       c.pendingKey = 0;
       sendKey(key);
@@ -295,14 +298,14 @@ void loop() {
     Serial.println(envelope2);
 #endif
 
-    unsigned long now = millis();
+    uint32_t now = millis();
     updateChannel(ch1, envelope1, now);
     updateChannel(ch2, envelope2, now);
     chooseAction(now);
   }
 
   // Release key after KEY_MS
-  if (keyDown && (long)(millis() - keyUpTime) >= 0) {
+  if (keyDown && static_cast<uint32_t>(millis() - lastKeyTime) >= KEY_MS) {
     Keyboard.releaseAll();
     digitalWrite(LED_BUILTIN, LOW);
     keyDown = false;

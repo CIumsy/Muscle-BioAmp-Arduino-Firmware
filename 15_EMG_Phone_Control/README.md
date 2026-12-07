@@ -25,11 +25,10 @@ Control your phone or tablet with your muscles. The Arduino reads muscle signals
 | Black (GND)          | `GND`        |
 | Yellow (Signal, A2)  | `OUT`        |
 
-3. Plug one BioAmp cable into the shield (left arm) and the other into the EXG Pill (right arm).
-4. In the Arduino IDE, install **Arduino UNO R4 Boards** in Boards Manager and **Keyboard** (by Arduino) in Library Manager. Open `15_EMG_Phone_Control.ino`, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
+3. With the electrode leads disconnected from the shield and EXG Pill, install **Arduino UNO R4 Boards** in Boards Manager and **Keyboard** (by Arduino) in Library Manager. Open `15_EMG_Phone_Control.ino`, select **Arduino UNO R4 Minima** and its port, and click **Upload**.
+4. Unplug the Arduino from your computer and connect it to your battery-powered phone or tablet with its charger unplugged. Plug one BioAmp cable into the shield (left arm) and the other into the EXG Pill (right arm).
 5. Clean the skin with an alcohol swab. On each arm, place the **positive** and **negative** electrodes on the forearm muscle, and the **reference** on a bony spot like the elbow, then snap them onto the cable ends. See the [skin preparation guide](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
-6. Unplug the Arduino from your computer and connect it to your phone or tablet.
-7. Open a notes app and do a quick clench with your left or right arm. The cursor should move. The LED on the Arduino blinks every time a key is sent.
+6. Open a notes app and do a quick clench with your left or right arm. The cursor should move. The LED on the Arduino blinks every time a key is sent.
 
 ## Gestures
 
@@ -87,7 +86,7 @@ You can change these at the top of the sketch:
 | `LONG_MS`                  | How long to hold for a long clench              |
 | `CH1_SHORT_KEY` ... `BOTH_KEY` | Which key each gesture sends                |
 
-**To set the threshold:** uncomment `#define DEBUG`, upload, and open the Serial Plotter at 115200 baud. Clench each arm and set the threshold between the relaxed level and the clench level. Comment `#define DEBUG` again when done.
+**To set the threshold:** uncomment `#define DEBUG` and upload with both electrode leads disconnected from the hardware. Open the Serial Plotter at 115200 baud on a laptop running on battery with its charger unplugged. Clench each arm and set the threshold between the relaxed level and the clench level. Comment `#define DEBUG` again when done. Disconnect both electrode leads before each upload.
 
 ## Troubleshooting
 
