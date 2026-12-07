@@ -86,7 +86,7 @@ You can change these at the top of the sketch:
 | `LONG_MS`                  | How long to hold for a long clench              |
 | `CH1_SHORT_KEY` ... `BOTH_KEY` | Which key each gesture sends                |
 
-**To set the threshold:** uncomment `#define DEBUG` and upload with both electrode leads disconnected from the hardware. Open the Serial Plotter at 115200 baud on a laptop running on battery with its charger unplugged. Clench each arm and set the threshold between the relaxed level and the clench level. Comment `#define DEBUG` again when done. Disconnect both electrode leads before each upload.
+**To set the threshold:** uncomment `#define DEBUG` and upload with both electrode leads disconnected from the hardware. After the upload, reconnect the electrode leads. Open the Serial Plotter at 115200 baud on a laptop running on battery with its charger unplugged. Clench each arm and set the threshold between the relaxed level and the clench level. Comment `#define DEBUG` again when done. Disconnect both electrode leads before each upload.
 
 ## Troubleshooting
 
